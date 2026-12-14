@@ -735,7 +735,7 @@ static void *band_thread(void *arg)
             if (t != timeout && timeout == NEVER_MS && screen_interactive() == 1) screen_activity();
             if (t != timeout) { timeout = t; screen_timeout(t); }
             /* Wi-Fi motion (screen.h): a dark screen woken as it starts, and while it lasts activity every 10 s, so the
-               timeout counts from its end (the sensor's own 30 s after the last movement); never in Do not disturb.
+               timeout counts from its end (the sensor's own 8 s after the last movement); never in Do not disturb.
                Not while the timeout is the UI's (the clock: NEVER here), which hears it as "mo" itself */
             int mv = screen_motion(), dnd = core_dnd(-1) > 0;
             if (mv && !moved && !dnd && screen_motion_wake(-1) > 0) {

@@ -112,7 +112,7 @@ How well it works:
 **Features › Wi-Fi motion (experimental)**, off by default. A motion sensor without extra hardware: someone walking
 between the Echo and your Wi-Fi router changes how strongly the Echo receives the router.
 
-- **Wi-Fi motion (experimental)** goes on while that happens, and off 30 seconds after, like a PIR motion sensor.
+- **Wi-Fi motion (experimental)** goes on while that happens, and off 8 seconds after (30 upstream), like a PIR motion sensor.
 - **Wi-Fi motion sensitivity (experimental)**, 1 to 10 (default 5), sets how much change counts. Higher catches
   more, with more false alarms.
 

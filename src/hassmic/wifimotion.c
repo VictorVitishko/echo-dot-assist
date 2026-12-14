@@ -41,7 +41,8 @@
 #include <unistd.h>
 
 #define IFACE "wlan0"
-#define HOLD_MS 30000                   /* motion stays on this long after the last movement, as a PIR's */
+#define HOLD_MS 8000                    /* motion stays on this long after the last movement, as a PIR's (30 s
+                                         * upstream; 8 s here, so an alarm built on it clears soon after someone leaves) */
 #define FROZEN_MS 60000                 /* the module's frame counter unchanged this long: no frame with a level reached
                                          * the hook (an idle link: 13-17 frames/s from the access point, broadcasts ~2/s,
                                          * PLAN.md; and without frames the detector sees nothing: unknown is what it knows) */
@@ -229,6 +230,14 @@ static void *poll_thread(void *arg)
         }
         /* the module's kind of that frame; RX_STAT has none: one level for all */
         const char *kd = r >= 0 ? strstr(buf, "KIND =") : NULL;
+        /* Raw readings for tuning (Lights and sensors detail on the settings page): one line a second, each reading
+         * as its RCPI, a 'b' in front for a group-addressed frame */
+        if (r >= 0 && log_on(LOG_LIGHTS)) {
+            static char raw[256]; static size_t rawn; static long long raw_ms;
+            int bc = kd && (strtoul(kd + 6, NULL, 16) & 1);
+            if (rawn < sizeof raw - 8) rawn += (size_t)snprintf(raw + rawn, sizeof raw - rawn, " %s%d", bc ? "b" : "", r);
+            if (t - raw_ms >= 1000) { fprintf(stderr, "wifi motion raw:%s m=%d\n", raw, atomic_load(&motion)); rawn = 0; raw_ms = t; }
+        }
         if (r >= 0 && !wm_kind_norm(&kinds, r, kd ? (unsigned)strtoul(kd + 6, NULL, 16) : 0, t, &v)) r = -2;
         if (r == -2) ;
         else if (r < 0) {

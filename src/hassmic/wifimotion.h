@@ -1,6 +1,6 @@
 /* Wi-Fi motion (experimental, off by default): someone moving between the Echo and the access point changes the level
  * of what the radio receives.  Polls the Wi-Fi driver's receive statistics 10 times a second while switched on and
- * reports motion like a PIR sensor: on while it moves, off 30 s after.  Not presence: someone keeping still does not
+ * reports motion like a PIR sensor: on while it moves, off 8 s after.  Not presence: someone keeping still does not
  * show.  Only where our kernel module can be loaded (device.conf KMOD) or the driver answers MediaTek's private command
  * RX_STAT (donut's MT7668); elsewhere absent. */
 #ifndef WIFIMOTION_H
