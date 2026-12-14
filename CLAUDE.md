@@ -2,6 +2,11 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+**This fork's owner also works here with Codex.** Read `STATE.md` (newest entries first) before starting: it says
+what Codex or Claude last changed, including Home Assistant-only changes, and what is half finished. Follow
+`AGENTS.md`'s rules too (secrets, `HA_URL`/`HA_TOKEN` from the environment, silent tests, Sentry rules, and a
+`STATE.md` entry for every change). The owner's Jarvis setup notes are in `docs/jarvis/`.
+
 ## What this is
 
 Turns Amazon Echos into Home Assistant voice satellites. Supported so far: Echo Dot 3 (2018, `donut`, Fire OS 6574.1 /
