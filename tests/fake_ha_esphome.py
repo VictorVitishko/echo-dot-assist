@@ -314,7 +314,7 @@ async def main(e):
     cli.send_voice_assistant_event(Ev.VOICE_ASSISTANT_ERROR, {"code": "x", "message": "cancelled"})
     await sync(cli)
     # after a cancel hassmic drops the old run's reports until the next RUN_START, which Home Assistant always sends
-    proc.send_signal(signal.SIGUSR1); await asyncio.wait_for(started.wait(), 5)
+    started.clear(); proc.send_signal(signal.SIGUSR1); await asyncio.wait_for(started.wait(), 5)
     cli.send_voice_assistant_event(Ev.VOICE_ASSISTANT_RUN_START, None)
     cli.send_voice_assistant_event(Ev.VOICE_ASSISTANT_STT_END, {"text": "which light"})
     cli.send_voice_assistant_event(Ev.VOICE_ASSISTANT_INTENT_END, {"conversation_id": "x", "continue_conversation": "1"})
