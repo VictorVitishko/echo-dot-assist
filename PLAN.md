@@ -7664,3 +7664,14 @@ IKCONFIG in it: MODVERSIONS, OVERLAY_FS=y, UBIFS, SQUASHFS), the MT7663 behind b
       use, the live ring on the driver fitted, Wi-Fi motion loaded, push updates, adb over Wi-Fi, the rollback, Amazon
       downloads.  Then the volume curve on a MAX98396 board (board_vol_brownie's unit's amplifier is not written down), the speaker gain's ceiling by ear on both amplifiers, the call channels and
       mSBC (cannoli's taken), the recovery's download once released, and any Echo Dot 4 but that one.
+
+## Follow-ups that nobody answers — 2026-12-31
+
+Home Assistant waits 15 s for speech in a follow-up run (its VAD's no-speech timeout, no setting), measured on an
+Echo Dot 2 with an announcement's start_conversation: listening at +2.1 s, `stt-vad-end` with `timestamp 15000`, then
+Google STT's `stt-stream-failed` on the silence, which shows the error ring. Since PR #2 a follow-up
+(`run_source == PLUGIN_REQ_FOLLOW_UP`) with no STT_VAD_START 5 s after its run began is ended with `quiet_cancel`
+(main.c `FOLLOW_UP_WAIT_S`, the capture thread's check beside PIPELINE_TIMEOUT). fake_ha_esphome: cancelled at 5.0 s,
+none with speech begun.
+- [ ] **On the Dot 2.** "Thank you" within 5 s of an announcement answered; nothing said ends dark, without the error
+      ring.
