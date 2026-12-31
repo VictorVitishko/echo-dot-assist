@@ -112,6 +112,7 @@ void core_set_state(enum state s);
 void core_link(int connected, int ready);       /* client connection / server wants pipelines.  (0,0) ends a running pipeline */
 void core_link_pause(void);                     /* the server asked to pause (Wyoming, HA's mute switch): core_link(1, 0), no error */
 void core_mic_off(void);                        /* server has heard enough */
+void core_vad_start(void);                      /* server heard speech begin (a follow-up then listens on) */
 int  core_ha_linked(void);                     /* lock held: a client (Home Assistant) is connected */
 void core_settings_changed(void);
 void core_entities_changed(void);             /* lock held: a feature went on or off: the protocol lists its entities anew */
