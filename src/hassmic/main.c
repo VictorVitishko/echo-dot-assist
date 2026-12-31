@@ -4843,7 +4843,7 @@ static void *capture_thread(void *arg)
          * fails the run ("stt-stream-failed": the error ring) instead of "nothing said" (2026-12-31).  Only where the
          * protocol can cancel (Wyoming: none) and tells of speech (ESPHome's STT_VAD_START, core_vad_start) */
         else if (state == LISTENING && run_source == PLUGIN_REQ_FOLLOW_UP && !atomic_load(&run_heard) && connected &&
-                 proto->cancel && time(NULL) - state_since >= FOLLOW_UP_WAIT_S) {
+                 proto->cancel && mono_ms() - run_began >= FOLLOW_UP_WAIT_S * 1000) {   /* a follow-up's run starts as it listens */
             LOGT(LOG_REQUESTS, "follow-up: nothing said in %d s, ended\n", FOLLOW_UP_WAIT_S);
             quiet_cancel();
         }
