@@ -2,6 +2,13 @@
 
 What changed for people using the Echo, newest first. Details and measurements are in [PLAN.md](PLAN.md).
 
+## 2026-12-31 — Follow-ups give up after 5 seconds
+
+- **A follow-up nobody answers ends after 5 seconds.** This covers a question back from Home Assistant and an
+  announcement that listens afterwards. If you have not started talking by then, the Echo ends it quietly, as a stock
+  Echo does. Home Assistant used to keep it open for 15 seconds, and with some speech-to-text services it then ended
+  with the error ring. Once you have started talking, it listens until you finish.
+
 ## 2026-12-13 — Clips of false wakes
 
 - **Keep what the wake word engine heard** (issue #356). For training a wake word model of your own against its false

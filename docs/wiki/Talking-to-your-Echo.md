@@ -170,6 +170,10 @@ speech detector helps as well: a kettle or a door as loud as your voice does not
 **When nothing is said** after the wake word, the button or a follow-up question, the ring simply goes dark, as on
 a stock Echo. No error.
 
+**A follow-up nobody answers** ends after 5 seconds, as on a stock Echo. That covers Home Assistant's question back and an
+announcement that listens afterwards. Home Assistant would otherwise wait 15 seconds, and some speech-to-text services
+then fail and show the error ring. Once you have started talking it listens until you finish.
+
 **When Home Assistant is not there** (it restarts, or the connection to the Echo is lost), the wake word and the
 action button show a short error animation and start nothing. The log says
 `wake word: no Home Assistant link, nothing started` (or `button: ...` for the action button). There is no error
