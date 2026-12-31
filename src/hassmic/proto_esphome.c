@@ -1934,6 +1934,7 @@ static void on_event(const unsigned char *p, const unsigned char *end)
     switch (type) {
     case EV_WAKE_END:   core_remote_wake(); break;          /* the wake word was heard in Home Assistant (-w remote) */
     case EV_STT_START:  core_set_state(LISTENING); break;
+    case EV_VAD_START:  core_vad_start(); break;
     case EV_VAD_END:    core_mic_off(); if (core_state() == LISTENING) core_set_state(THINKING); break;
     case EV_STT_END:    log_private("transcript: %s", text);
         /* "stop" to a ring or music: the run is cancelled, and the word is not put on the screen (what showed goes) */

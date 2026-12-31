@@ -97,6 +97,7 @@
 #include "radio.h"
 
 #define PIPELINE_TIMEOUT 30         /* seconds in LISTENING or THINKING before giving up */
+#define FOLLOW_UP_WAIT_S 5          /* seconds a follow-up listens for speech to begin */
 #define TTS_RATE         22050      /* assumed when audio-start carries no rate */
 
 static const char *const state_names[] = { "idle", "listening", "thinking", "speaking" };
@@ -1151,6 +1152,8 @@ static int wake_wait;                               /* lock held: the run now op
 static int wake_cut;
 static int wake_fails;                              /* lock held: wake word runs Home Assistant failed during this reply */
 static int follow_up;                               /* lock held: the pipeline now starting is a follow-up to a question */
+/* Home Assistant heard speech in this run (its STT_VAD_START): a follow-up nobody answers ends early (FOLLOW_UP_WAIT_S) */
+static atomic_int run_heard;
 static void whisper_run(void);
 /* -w remote: a run Home Assistant ends with an error before any wake word was heard (its wake word engine gone, the
  * pipeline refused) is asked for again after a wait, 1 s doubling to 30 s, back to none once a run ends otherwise, back
@@ -1175,6 +1178,7 @@ static void pipeline_start(uint64_t from, int source)
     if (core_muted()) { LOGT(LOG_REQUESTS, "muted: no run starts\n"); return; }
     wake_auto_armed = wait_auto;
     run_over = 0; wake_wait = 0; run_began = mono_ms();
+    atomic_store(&run_heard, 0);
     atomic_store(&retry_at, 0);                 /* a run asked for by another way (the button, unmute, the link): the wait is over */
     quiet_abort = 0;
     mic_fresh = 1;
@@ -1755,6 +1759,7 @@ static void mic_stopped(void)
 }
 
 void core_mic_off(void) { atomic_store(&whisper_eou, 1); atomic_store(&streaming, 0); mic_stopped(); }
+void core_vad_start(void) { atomic_store(&run_heard, 1); }
 
 /* lock held, capture thread: the talker finished (micend.h).  As Home Assistant's own VAD end, from here */
 static void heard_end(void)
@@ -4831,6 +4836,16 @@ static void *capture_thread(void *arg)
             fprintf(stderr, "pipeline timeout\n");
             req_ending(PLUGIN_REQEND_TIMEOUT);
             core_pipeline_finish();
+        }
+        /* A follow-up nobody answers (continue_conversation, an announcement's start_conversation) ends quietly once
+         * Home Assistant has heard no speech for FOLLOW_UP_WAIT_S, as a stock Echo's follow-up mode gives up after a
+         * few seconds.  Home Assistant's own wait for speech is 15 s with no setting, and on silence its Google STT
+         * fails the run ("stt-stream-failed": the error ring) instead of "nothing said" (2026-12-31).  Only where the
+         * protocol can cancel (Wyoming: none) and tells of speech (ESPHome's STT_VAD_START, core_vad_start) */
+        else if (state == LISTENING && run_source == PLUGIN_REQ_FOLLOW_UP && !atomic_load(&run_heard) && connected &&
+                 proto->cancel && mono_ms() - run_began >= FOLLOW_UP_WAIT_S * 1000) {   /* a follow-up's run starts as it listens */
+            LOGT(LOG_REQUESTS, "follow-up: nothing said in %d s, ended\n", FOLLOW_UP_WAIT_S);
+            quiet_cancel();
         }
         pthread_mutex_unlock(&core_lock);
     }

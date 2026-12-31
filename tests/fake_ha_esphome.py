@@ -305,6 +305,29 @@ async def main(e):
     cli.send_voice_assistant_event(Ev.VOICE_ASSISTANT_ERROR, {"code": "x", "message": "end of test pipeline"})
     await sync(cli)
 
+    # A follow-up nobody answers ends quietly after 5 s without Home Assistant's STT_VAD_START (main.c
+    # FOLLOW_UP_WAIT_S); one where speech began listens on until Home Assistant ends it.
+    started.clear(); await reply_3s(); await asyncio.wait_for(started.wait(), 10)
+    stopped.clear(); t0 = asyncio.get_running_loop().time()
+    await until(lambda: stopped, 10); dt = asyncio.get_running_loop().time() - t0
+    check(stopped == [True] and 4.5 <= dt <= 6.5, f"an unanswered follow-up is cancelled after {dt:.1f} s (stops {stopped})")
+    cli.send_voice_assistant_event(Ev.VOICE_ASSISTANT_ERROR, {"code": "x", "message": "cancelled"})
+    await sync(cli)
+    # after a cancel hassmic drops the old run's reports until the next RUN_START, which Home Assistant always sends
+    started.clear(); proc.send_signal(signal.SIGUSR1); await asyncio.wait_for(started.wait(), 5)
+    cli.send_voice_assistant_event(Ev.VOICE_ASSISTANT_RUN_START, None)
+    cli.send_voice_assistant_event(Ev.VOICE_ASSISTANT_STT_END, {"text": "which light"})
+    cli.send_voice_assistant_event(Ev.VOICE_ASSISTANT_INTENT_END, {"conversation_id": "x", "continue_conversation": "1"})
+    cli.send_voice_assistant_event(Ev.VOICE_ASSISTANT_TTS_END, {"url": f"http://127.0.0.1:{HTTP_PORT}/long.wav?s=3"})
+    cli.send_voice_assistant_event(Ev.VOICE_ASSISTANT_RUN_END, None)
+    n = os.path.getsize(play); await until(lambda: os.path.getsize(play) > n); started.clear()
+    await asyncio.wait_for(started.wait(), 10)
+    stopped.clear(); cli.send_voice_assistant_event(Ev.VOICE_ASSISTANT_STT_VAD_START, None)
+    await asyncio.sleep(7)
+    check(not stopped, f"a follow-up with speech begun is not cancelled (stops {stopped})")
+    cli.send_voice_assistant_event(Ev.VOICE_ASSISTANT_ERROR, {"code": "x", "message": "end of test pipeline"})
+    await sync(cli)
+
     # streaming TTS: URL arrives with RUN_START, playback may begin at INTENT_PROGRESS, long before TTS_END
     before = os.path.getsize(play); finished.clear(); started.clear()
     proc.send_signal(signal.SIGUSR1); await asyncio.wait_for(started.wait(), 5)
