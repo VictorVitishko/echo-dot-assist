@@ -497,6 +497,11 @@ static void led_for(enum state from, enum state to)
 
 enum state core_state(void) { return state; }
 
+/* (defined with the run, below: the follow-up's dark ring needs them here) */
+static int run_source;
+static atomic_int run_heard;
+static int ring_held;               /* a follow-up's listening ring, held back until speech; lock held */
+
 void core_set_state(enum state s)
 {
     if (s == state) return;
@@ -504,7 +509,16 @@ void core_set_state(enum state s)
     /* a ringing timer goes to the background (an announcement, a conversation Home Assistant starts): stock flashes
      * "ready-timer-short" once on FOCUS_ENTERED_BACKGROUND, then the pipeline's own patterns cover "ready-timer" */
     if (state == IDLE && atomic_load(&alarm_on)) led("-s", "ready-timer-short");
-    led_for(state, s);
+    /* A follow-up listens with the ring dark until speech begins (core_vad_start): an owner asked for the stock Echo's
+     * follow-up mode, which listens on after a reply without lighting up; most follow-ups end unanswered after
+     * FOLLOW_UP_WAIT_S and the cyan ring each time read as the Echo having heard something (2027-01-01).  One that
+     * never lit ends without "active-end" too.  Only where the protocol tells of speech (ESPHome's STT_VAD_START;
+     * Wyoming has none, nor the cancel the 5 s end needs): there it would stay dark through the whole request */
+    if (s == LISTENING && state == IDLE && run_source == PLUGIN_REQ_FOLLOW_UP && !atomic_load(&run_heard) && proto->cancel) {
+        wake_ring_clear(); ring_held = 1;
+        LOGT(LOG_LIGHTS, "follow-up: ring dark until speech\n");
+    } else if (ring_held && state == LISTENING) { ring_held = 0; led_for(IDLE, s); }
+    else led_for(state, s);
     /* the words on the screen (screen.c): a request from idle takes the last one's away, idle lets them fade */
     if (state == IDLE) screen_words(SCREEN_WORDS_RUN, NULL);
     else if (s == IDLE) screen_words(SCREEN_WORDS_IDLE, NULL);
@@ -1759,7 +1773,11 @@ static void mic_stopped(void)
 }
 
 void core_mic_off(void) { atomic_store(&whisper_eou, 1); atomic_store(&streaming, 0); mic_stopped(); }
-void core_vad_start(void) { atomic_store(&run_heard, 1); }
+void core_vad_start(void)                   /* lock held (the protocol's event) */
+{
+    atomic_store(&run_heard, 1);
+    if (ring_held && state == LISTENING) { ring_held = 0; led("-s", "active-start"); }
+}
 
 /* lock held, capture thread: the talker finished (micend.h).  As Home Assistant's own VAD end, from here */
 static void heard_end(void)

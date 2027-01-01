@@ -174,6 +174,9 @@ a stock Echo. No error.
 announcement that listens afterwards. Home Assistant would otherwise wait 15 seconds, and some speech-to-text services
 then fail and show the error ring. Once you have started talking it listens until you finish.
 
+**The ring stays dark during a follow-up** until you start talking. The Echo is listening all the same: it lights up
+as soon as Home Assistant hears speech.
+
 **When Home Assistant is not there** (it restarts, or the connection to the Echo is lost), the wake word and the
 action button show a short error animation and start nothing. The log says
 `wake word: no Home Assistant link, nothing started` (or `button: ...` for the action button). There is no error

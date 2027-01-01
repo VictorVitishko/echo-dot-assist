@@ -2,6 +2,12 @@
 
 What changed for people using the Echo, newest first. Details and measurements are in [PLAN.md](PLAN.md).
 
+## 2027-01-01 — Follow-ups listen with the ring dark
+
+- **A follow-up listens without lighting the ring.** After a reply that asks something back, or an announcement that
+  listens afterwards, the ring stays dark while the Echo waits for you. It lights up as soon as you start talking.
+  Before, the ring lit up for every follow-up, so it looked as if the Echo had heard something even when nobody spoke.
+
 ## 2026-12-31 — Follow-ups give up after 5 seconds
 
 - **A follow-up nobody answers ends after 5 seconds.** This covers a question back from Home Assistant and an
