@@ -7675,3 +7675,10 @@ Google STT's `stt-stream-failed` on the silence, which shows the error ring. Sin
 none with speech begun.
 - [ ] **On the Dot 2.** "Thank you" within 5 s of an announcement answered; nothing said ends dark, without the error
       ring.
+
+A follow-up's run listens with the ring dark (2027-01-01, the owner: every unanswered follow-up lit the cyan ring,
+which read as the Echo having heard something). `core_set_state` holds back "active-start" on IDLE -> LISTENING of a
+`PLUGIN_REQ_FOLLOW_UP` run without speech (`ring_held`), and `core_vad_start` lights it at STT_VAD_START; one that
+ends unanswered plays no "active-end" either, and one that goes to THINKING plays "active-thinking" as usual.
+fake_ha_esphome: no "-s active-start" in an unanswered follow-up, one after STT_VAD_START (both fail without the change).
+- [ ] **On the Dot 2.** A follow-up stays dark, lights when "thank you" starts.

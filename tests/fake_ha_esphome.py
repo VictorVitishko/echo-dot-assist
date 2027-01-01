@@ -3,7 +3,7 @@
 info, the capabilities (API 1.15: Sendspin's client id for Music Assistant's pairing), entities and settings, the voice assistant (mic stream, wake words, replies, a second client, barge-in, "stop",
 streaming TTS), announcements over HTTP and HTTPS, do not disturb, volume, a media stop before the audio, mute.  The
 rest of the API in fake_ha_esphome_{timers,features,buttons,address}.py."""
-import asyncio, os, signal, subprocess
+import asyncio, os, signal, subprocess, tempfile
 from aioesphomeapi import SwitchInfo, NumberInfo, NumberState, SwitchState, SelectInfo, SelectState, TextSensorInfo, TextSensorState, SensorInfo
 from aioesphomeapi import APIClient, MediaPlayerInfo, MediaPlayerEntityState, MediaPlayerCommand, VoiceAssistantEventType as Ev, BinarySensorInfo, BinarySensorState
 from aioesphomeapi import APIVersion
@@ -13,6 +13,11 @@ from esphome_common import ROOT, LEAD_IN, check, until, sync, peak, speech, sett
 
 PORT, HTTP_PORT, WEB, HTTPS_PORT, SELF_PORT = 16953, 16954, 16955, 16966, 16967
 TLS12_PORT = 16968
+LED = os.path.join(tempfile.mkdtemp(), "led")     # what the ring was told (HASSMIC_FAKE_LED)
+
+
+def lit():                                           # each time the listening ring was lit
+    return [l for l in open(LED).read().splitlines() if l == "-s active-start"] if os.path.exists(LED) else []
 
 
 async def main(e):
@@ -307,10 +312,12 @@ async def main(e):
 
     # A follow-up nobody answers ends quietly after 5 s without Home Assistant's STT_VAD_START (main.c
     # FOLLOW_UP_WAIT_S); one where speech began listens on until Home Assistant ends it.
-    started.clear(); await reply_3s(); await asyncio.wait_for(started.wait(), 10)
+    started.clear(); await reply_3s(); n0 = len(lit()); await asyncio.wait_for(started.wait(), 10)
     stopped.clear(); t0 = asyncio.get_running_loop().time()
     await until(lambda: stopped, 10); dt = asyncio.get_running_loop().time() - t0
     check(stopped == [True] and 4.5 <= dt <= 6.5, f"an unanswered follow-up is cancelled after {dt:.1f} s (stops {stopped})")
+    await asyncio.sleep(0.3)
+    check(len(lit()) == n0, f"an unanswered follow-up never lit the listening ring ({len(lit()) - n0} times)")
     cli.send_voice_assistant_event(Ev.VOICE_ASSISTANT_ERROR, {"code": "x", "message": "cancelled"})
     await sync(cli)
     # after a cancel hassmic drops the old run's reports until the next RUN_START, which Home Assistant always sends
@@ -320,9 +327,11 @@ async def main(e):
     cli.send_voice_assistant_event(Ev.VOICE_ASSISTANT_INTENT_END, {"conversation_id": "x", "continue_conversation": "1"})
     cli.send_voice_assistant_event(Ev.VOICE_ASSISTANT_TTS_END, {"url": f"http://127.0.0.1:{HTTP_PORT}/long.wav?s=3"})
     cli.send_voice_assistant_event(Ev.VOICE_ASSISTANT_RUN_END, None)
-    n = os.path.getsize(play); await until(lambda: os.path.getsize(play) > n); started.clear()
+    n = os.path.getsize(play); await until(lambda: os.path.getsize(play) > n); started.clear(); n0 = len(lit())
     await asyncio.wait_for(started.wait(), 10)
+    await asyncio.sleep(1); dark = len(lit()) == n0
     stopped.clear(); cli.send_voice_assistant_event(Ev.VOICE_ASSISTANT_STT_VAD_START, None)
+    check(dark and await until(lambda: len(lit()) == n0 + 1, 2), f"a follow-up's ring stays dark until speech begins, then lights (dark {dark}, lit {len(lit()) - n0})")
     await asyncio.sleep(7)
     check(not stopped, f"a follow-up with speech begun is not cancelled (stops {stopped})")
     cli.send_voice_assistant_event(Ev.VOICE_ASSISTANT_ERROR, {"code": "x", "message": "end of test pipeline"})
@@ -440,4 +449,4 @@ async def main(e):
     # Debug access: on the settings page only, with a press of its own (tests/fake_web.py)
     check("debug_access_adb" not in by, "no debug access switch in Home Assistant")
 
-run(main, (PORT, HTTP_PORT, WEB, HTTPS_PORT, SELF_PORT))
+run(main, (PORT, HTTP_PORT, WEB, HTTPS_PORT, SELF_PORT), {"HASSMIC_FAKE_LED": LED})
