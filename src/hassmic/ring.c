@@ -374,9 +374,10 @@ static void frame(struct buf *b, int ms, char px[][8], int n)
     bcat(b, "\n", 1);
 }
 
-/* One of Home Assistant's effects in one colour (as seen; colour_rgb maps to duty).  Pulse: 2.4 s from 35 % up and
- * down again.  Spin: two comets with short tails round the ring once a second, over the colour at 25 %, as stock's
+/* One of Home Assistant's effects in one colour (as seen; colour_rgb maps to duty).  Pulse: 2.4 s (PULSE_MS) from full
+ * down to 35 % and up again: from the still colour it starts, and to it ends (light_apply), without a jump.  Spin: two comets with short tails round the ring once a second, over the colour at 25 %, as stock's
  * thinking ring.  Blink: 0.5 s on and off. */
+#define PULSE_MS 2400
 static void light_anim(struct buf *b, int effect, const struct colour *c, int n)
 {
     char px[MAX_LEDS][8];
@@ -387,8 +388,8 @@ static void light_anim(struct buf *b, int effect, const struct colour *c, int n)
         frame(b, 1000, px, n);
         break;
     case E_PULSE:
-        for (int f = 0; f < 24; f++) {
-            float k = 0.35f + 0.65f * (0.5f - 0.5f * cosf(2 * (float)M_PI * f / 24));
+        for (int f = 0; f < PULSE_MS / 100; f++) {
+            float k = 0.35f + 0.65f * (0.5f + 0.5f * cosf(2 * (float)M_PI * f / (PULSE_MS / 100)));
             for (int i = 0; i < n; i++) colour_rgb(c, k, px[i]);
             frame(b, 100, px, n);
         }
@@ -990,6 +991,7 @@ static int nshown;
 static struct ring_light light = { .brightness = 1, .color_brightness = 1, .r = 1, .g = 1, .b = 1, .effect = E_NONE, .fill = 100 };
 static struct ring_light flash; static long long flash_until;
 static char light_shown[48];                /* what of ours is on the ring for the light, "" none */
+static long long pulse_at;                  /* when light_shown was set, for a pulse's phase */
 static char led_shown[MAX_LEDS][32];        /* and on each LED's own layer (a fill), "" none */
 static int rotation;                        /* the fill's start, in LEDs from stock's */
 static atomic_int live_light;               /* the live ring draws the light (ringlive.h): no palette pattern for it;
@@ -1240,6 +1242,11 @@ static void light_apply(long long now)
             for (int j = 0; j < lit; j++) { int i = (start + j) % leds; snprintf(wled[i], sizeof wled[i], "hassmic_led_%d_%s", i, code); }
         }
     }
+    /* A pulse ends in the same colour's still light at its brightest, where both are one picture: ring_tick comes back.
+     * shortcut: the phase is counted from the set, so a pulse of many minutes may be off by ledcontroller's drift */
+    long long phase = (now - pulse_at) % PULSE_MS;
+    if (!strncmp(light_shown, "hassmic_pulse_", 14) && !strncmp(want, "hassmic_solid_", 14) && !strcmp(light_shown + 14, want + 14)
+        && phase > 200 && phase < PULSE_MS - 100) return;      /* wider than a tick, 200 ms */
     int nled = 0;
     changed = strcmp(want, light_shown) != 0;
     for (int i = 0; i < leds; i++) { changed |= strcmp(wled[i], led_shown[i]) != 0; nled += wled[i][0] != 0; }
@@ -1249,7 +1256,7 @@ static void light_apply(long long now)
                            l->nleds > 0 && !flashing ? ", LED by LED" : "");
     else LOGT(LOG_LIGHTS, "light ring: Home Assistant's light %s\n", !l->on && !flashing ? "off" : busy(now) ? "waits for the Echo's own" : "dark");
     /* Every new one on before an old one goes: the ring is never dark between two colours or two fills */
-    if (want[0] && strcmp(want, light_shown)) run("-s", want);
+    if (want[0] && strcmp(want, light_shown)) { run("-s", want); pulse_at = now; }
     for (int i = 0; i < leds; i++) if (wled[i][0] && strcmp(wled[i], led_shown[i])) run("-s", wled[i]);
     if (light_shown[0] && strcmp(want, light_shown)) run("-u", light_shown);
     for (int i = 0; i < leds; i++) if (led_shown[i][0] && strcmp(wled[i], led_shown[i])) run("-u", led_shown[i]);
@@ -1509,7 +1516,7 @@ void ring_reload(void)
     for (int i = 0; i < MAX_LEDS; i++) any |= led_shown[i][0];
     if (any && !custom) { light_shown[0] = 0; memset(led_shown, 0, sizeof led_shown); light_remember(); }
     else if (any) {
-        if (light_shown[0]) run("-s", light_shown);
+        if (light_shown[0]) { run("-s", light_shown); pulse_at = now; }
         for (int i = 0; i < MAX_LEDS; i++) if (led_shown[i][0]) run("-s", led_shown[i]);
     }
     pthread_mutex_unlock(&lock);

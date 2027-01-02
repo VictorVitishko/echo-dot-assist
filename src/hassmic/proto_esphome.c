@@ -1369,7 +1369,7 @@ static void on_light(const unsigned char *p, const unsigned char *end)      /* l
 /* ---------------------------------------------------------------- media over http (announcements, play_media) */
 
 struct media_job {
-    char url[2][1024]; int announce, start_conversation, media;     /* media: play_media, at the main volume */
+    char url[2][1024]; int announce, start_conversation, media;     /* start_conversation 2: nothing said before it.  media: play_media, at the main volume */
     int fd, aborted;                    /* lock held.  aborted: let go of by cancel() or media_stop_early(), which set
                                          * the state; the thread queues no more audio (tts_begin refuses, the decoders
                                          * stop: job_gone) and only calls core_tts_abandoned if its audio had begun */
@@ -1422,7 +1422,7 @@ static int tts_begin(struct media_job *job, unsigned rate, unsigned ch)    /* -1
 {
     pthread_mutex_lock(&core_lock);
     int ok = !job->aborted;
-    if (ok) { job->began = 1; core_tts_begin(rate, ch, job->media); }
+    if (ok) { job->began = 1; if (job->start_conversation == 2) core_mic_opener(); core_tts_begin(rate, ch, job->media); }
     pthread_mutex_unlock(&core_lock);
     return ok ? 0 : -1;
 }
@@ -2002,17 +2002,18 @@ static void on_timer(const unsigned char *p, const unsigned char *end)
 
 static void on_announce(const unsigned char *p, const unsigned char *end)
 {
-    struct pbf f; static char media[1024], pre[1024]; int conv = 0;
+    struct pbf f; static char media[1024], pre[1024]; int conv = 0, said = 0;
     media[0] = pre[0] = 0;
     while (pb_next(&p, end, &f)) {
         if (f.field == 1 && f.data) pbf_str(&f, media, sizeof media);
+        else if (f.field == 2 && f.data) said = f.len > 0;         /* text */
         else if (f.field == 3 && f.data) pbf_str(&f, pre, sizeof pre);
         else if (f.field == 4) conv = f.v != 0;
     }
     /* Do not disturb drops announcements (reported as not played), but not the one we asked for ourselves: a Bluetooth
      * connection message answers something the user just did, as stock's does. */
     if (core_dnd(-1) && !bt_asked_ms) { log_private("media: do not disturb, dropped announcement %s", media); PB(b, 8); pb_uint(&b, 1, 0); send_va(VA_ANNOUNCE_FINISHED, &b); return; }
-    media_start(pre, media, 1, conv, 0, 0);
+    media_start(pre, media, 1, conv && !said && !pre[0] ? 2 : conv, 0, 0);
 }
 
 /* Lock held.  The media player's stop before the job's audio began (on_mp_command): it is let go of as cancel() does,

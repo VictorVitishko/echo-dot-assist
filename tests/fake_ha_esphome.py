@@ -16,6 +16,10 @@ TLS12_PORT = 16968
 LED = os.path.join(tempfile.mkdtemp(), "led")     # what the ring was told (HASSMIC_FAKE_LED)
 
 
+def ledlog():
+    return open(LED).read().splitlines() if os.path.exists(LED) else []
+
+
 def lit():                                           # each time the listening ring was lit
     return [l for l in open(LED).read().splitlines() if l == "-s active-start"] if os.path.exists(LED) else []
 
@@ -358,6 +362,17 @@ async def main(e):
     check(os.path.getsize(play) - before == 2 * 48000, f"chime + announcement played: {os.path.getsize(play) - before} bytes")
     check(any(isinstance(s, MediaPlayerEntityState) and int(s.state) == 2 for s in states), "media player reported PLAYING")
 
+    # A clip with nothing to say that only opens the microphone (start_conversation with silence): no talking ring, and
+    # the follow-up after it dark; one that says something shows it as ever
+    for text, want in (("", 0), ("question", 1)):
+        n0 = len(ledlog()); started.clear()
+        res = await cli.send_voice_assistant_announcement_await_response(f"http://127.0.0.1:{HTTP_PORT}/a.wav", 15, text, start_conversation=True)
+        await asyncio.wait_for(started.wait(), 10); await asyncio.sleep(0.3)
+        got = [l for l in ledlog()[n0:] if l.startswith("-s ")]
+        check(res.success and len([l for l in got if "active-talking" in l]) == want and (want or not got),
+              f"an announcement that opens the microphone, text {text!r}: the ring showed {got}")
+        cli.send_voice_assistant_event(Ev.VOICE_ASSISTANT_ERROR, {"code": "x", "message": "end of test pipeline"})
+        await sync(cli)
     before = os.path.getsize(play)
     res = await cli.send_voice_assistant_announcement_await_response(f"http://127.0.0.1:{HTTP_PORT}/tts.mp3", 15, "mp3")
     got = os.path.getsize(play) - before

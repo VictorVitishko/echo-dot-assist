@@ -2,6 +2,13 @@
 
 What changed for people using the Echo, newest first. Details and measurements are in [PLAN.md](PLAN.md).
 
+## 2027-01-01 — A calmer light ring
+
+- **No flash before a follow-up.** When Home Assistant opens the microphone with a silent clip, the ring no longer shows
+  the talking animation for a moment. Your own ring colour stays on.
+- **Pulse starts and ends without a jump.** The pulse now begins at full brightness, and when you turn it off it ends at
+  its brightest, so it runs straight into the steady colour. That can take up to 2.4 seconds.
+
 ## 2027-01-01 — Follow-ups listen with the ring dark
 
 - **A follow-up listens without lighting the ring.** After a reply that asks something back, or an announcement that

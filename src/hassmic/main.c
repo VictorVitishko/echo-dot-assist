@@ -501,6 +501,12 @@ enum state core_state(void) { return state; }
 static int run_source;
 static atomic_int run_heard;
 static int ring_held;               /* a follow-up's listening ring, held back until speech; lock held */
+static int ring_clip;               /* what is about to play only opens the microphone: no talking ring; lock held */
+
+/* lock held, right before core_tts_begin: an announcement with a start_conversation and nothing to say (a silent clip:
+ * Home Assistant plays something before it may listen).  The talking ring and its end flashed up for 0.3 s before the
+ * follow-up's dark listening, 1.5 s after every reply (an owner's "quick switch of colour", 2027-01-01) */
+void core_mic_opener(void) { if (state == IDLE) ring_clip = 1; }
 
 void core_set_state(enum state s)
 {
@@ -518,7 +524,8 @@ void core_set_state(enum state s)
         wake_ring_clear(); ring_held = 1;
         LOGT(LOG_LIGHTS, "follow-up: ring dark until speech\n");
     } else if (ring_held && state == LISTENING) { ring_held = 0; led_for(IDLE, s); }
-    else led_for(state, s);
+    else if (ring_clip && state == SPEAKING) { ring_clip = 0; led_for(IDLE, s); }
+    else if (!ring_clip || s != SPEAKING) led_for(state, s);
     /* the words on the screen (screen.c): a request from idle takes the last one's away, idle lets them fade */
     if (state == IDLE) screen_words(SCREEN_WORDS_RUN, NULL);
     else if (s == IDLE) screen_words(SCREEN_WORDS_IDLE, NULL);

@@ -148,6 +148,18 @@ async def main():
         await until(lambda: len(light_names()) == 2 and st().effect == "Pulse")
         check(light_names() == [("-s", "hassmic_pulse_02f1"), ("-u", "hassmic_solid_00f0")] and st().effect == "Pulse",
               f"orange at half, pulsing: the new one first, then the old one off ({light_names()})")
+        # The same colour still again: only where the pulse is at its brightest, 2.4 s apart (no jump on the ring)
+        open(leds, "w").close()
+        c.light_command(li.key, effect="None"); await until(lambda: len(light_names()) == 2)
+        open(leds, "w").close(); t0 = time.monotonic()
+        c.light_command(li.key, effect="Pulse"); await until(lambda: len(light_names()) == 2)
+        await asyncio.sleep(0.8); open(leds, "w").close()
+        c.light_command(li.key, effect="None"); await until(lambda: len(light_names()) == 2)
+        took = time.monotonic() - t0
+        check(light_names() == [("-s", "hassmic_solid_02f1"), ("-u", "hassmic_pulse_02f1")] and 2.1 <= took <= 3.0,
+              f"the pulse ends at its brightest: still light {took:.1f} s after the pulse began ({light_names()})")
+        open(leds, "w").close()
+        c.light_command(li.key, effect="Pulse"); await until(lambda: len(light_names()) == 2)
         open(leds, "w").close()
         c.light_command(li.key, rgb=(0.6, 0.6, 1.0), brightness=0.2, effect="None")
         await until(lambda: len(light_names()) == 2)
